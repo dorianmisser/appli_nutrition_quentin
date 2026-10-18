@@ -4,4 +4,4 @@ dist
 !.env.example
 .vscode/
 .DS_Store
-data/
+/data/
