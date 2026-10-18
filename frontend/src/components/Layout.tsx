@@ -11,7 +11,11 @@ const links: { to: string; label: string; icon: IconName }[] = [
 
 export function Layout() {
   const { pathname } = useLocation();
-  useEffect(() => window.scrollTo(0, 0), [pathname]);
+  // Accolades obligatoires : un effet ne doit rien renvoyer d'autre qu'une fonction de nettoyage,
+  // et certaines extensions font renvoyer une valeur à window.scrollTo.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
   const inEffort = pathname.startsWith('/effort/');
 
   return (
