@@ -24,14 +24,42 @@ function write<T>(key: string, value: T): void {
   window.dispatchEvent(new CustomEvent('chtri:storage', { detail: key }));
 }
 
+/**
+ * Session sur cet appareil. En attendant les comptes côté API, se déconnecter masque le profil,
+ * les plans et les séances sans les effacer : se reconnecter les fait réapparaître.
+ * Sans valeur enregistrée, un profil existant compte comme connecté.
+ */
+export const sessionStore = {
+  isSignedIn: () => read<boolean>('session', true) && read<AthleteProfile | null>('profile', null) !== null,
+  /** Un profil est enregistré sur cet appareil, même si la personne est déconnectée. */
+  hasSavedProfile: () => read<AthleteProfile | null>('profile', null) !== null,
+  savedFirstName: () => read<AthleteProfile | null>('profile', null)?.firstName ?? '',
+  signIn: () => write('session', true),
+  signOut: () => write('session', false),
+  /** Oublie le profil enregistré sur cet appareil, avec ses plans et ses séances. */
+  forget: () => {
+    try {
+      ['profile', 'plans', 'efforts', 'session'].forEach((k) => window.localStorage.removeItem(PREFIX + k));
+    } catch {
+      /* stockage indisponible */
+    }
+    window.dispatchEvent(new CustomEvent('chtri:storage', { detail: 'session' }));
+  },
+};
+
+const signedIn = () => read<boolean>('session', true);
+
 export const profileStore = {
-  get: () => read<AthleteProfile | null>('profile', null),
-  save: (profile: AthleteProfile) => write('profile', { ...profile, updatedAt: new Date().toISOString() }),
+  get: () => (signedIn() ? read<AthleteProfile | null>('profile', null) : null),
+  save: (profile: AthleteProfile) => {
+    write('profile', { ...profile, updatedAt: new Date().toISOString() });
+    write('session', true);
+  },
 };
 
 export const planStore = {
-  list: () => read<FuelPlan[]>('plans', []).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-  get: (id: string) => read<FuelPlan[]>('plans', []).find((p) => p.id === id) ?? null,
+  list: () => (signedIn() ? read<FuelPlan[]>('plans', []) : []).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+  get: (id: string) => (signedIn() ? read<FuelPlan[]>('plans', []).find((p) => p.id === id) ?? null : null),
   save: (plan: FuelPlan) => write('plans', [plan, ...read<FuelPlan[]>('plans', []).filter((p) => p.id !== plan.id)]),
   remove: (id: string) => {
     write('plans', read<FuelPlan[]>('plans', []).filter((p) => p.id !== id));
@@ -40,9 +68,9 @@ export const planStore = {
 };
 
 export const effortStore = {
-  list: () => read<EffortSession[]>('efforts', []).sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
+  list: () => (signedIn() ? read<EffortSession[]>('efforts', []) : []).sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
   get: (id: string) => read<EffortSession[]>('efforts', []).find((e) => e.id === id) ?? null,
-  active: () => read<EffortSession[]>('efforts', []).find((e) => !e.endedAt) ?? null,
+  active: () => (signedIn() ? read<EffortSession[]>('efforts', []).find((e) => !e.endedAt) ?? null : null),
   save: (session: EffortSession) =>
     write('efforts', [session, ...read<EffortSession[]>('efforts', []).filter((e) => e.id !== session.id)]),
 };

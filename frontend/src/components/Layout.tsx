@@ -1,12 +1,12 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
+import { AccountMenu } from './AccountMenu';
 import { Icon, type IconName } from './Icon';
 
 const links: { to: string; label: string; icon: IconName }[] = [
   { to: '/plan', label: 'Nouveau plan', icon: 'plan' },
   { to: '/produits', label: 'Produits', icon: 'pantry' },
   { to: '/historique', label: 'Historique', icon: 'history' },
-  { to: '/profil', label: 'Profil', icon: 'profile' },
 ];
 
 export function Layout() {
@@ -27,6 +27,7 @@ export function Layout() {
               {link.label}
             </NavLink>
           ))}
+          <AccountMenu variant="bar" />
         </nav>
       </header>
       <main id="contenu" className="content">
@@ -42,6 +43,7 @@ export function Layout() {
             <span>{link.label.replace('Nouveau plan', 'Plan')}</span>
           </NavLink>
         ))}
+        <AccountMenu variant="tab" />
       </nav>
     </div>
   );

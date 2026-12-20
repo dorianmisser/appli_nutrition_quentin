@@ -4,13 +4,21 @@ import { Chips, Segmented } from '../components/Segmented';
 import { DEFAULT_PROFILE } from '../data/sample';
 import { caffeineLabels, gutLabels, sexLabels, sweatLabels, tasteLabels } from '../domain/labels';
 import type { AthleteProfile, CaffeinePreference, GutTraining, Sex, SweatRate, Taste } from '../domain/types';
-import { profileStore } from '../services/storage';
+import { useStored } from '../hooks/useStored';
+import { profileStore, sessionStore } from '../services/storage';
 
 const toNumber = (value: string) => (value.trim() === '' ? undefined : Number(value.replace(',', '.')));
 
 export function ProfilePage() {
   const [profile, setProfile] = useState<AthleteProfile>(() => profileStore.get() ?? DEFAULT_PROFILE);
   const [saved, setSaved] = useState(false);
+  const signedIn = useStored(sessionStore.isSignedIn);
+  // Déconnecté avec un profil enregistré sur cet appareil : en créer un nouveau remplace l'ancien.
+  const replacing = !signedIn && sessionStore.hasSavedProfile();
+  const reconnect = () => {
+    sessionStore.signIn();
+    setProfile(profileStore.get() ?? DEFAULT_PROFILE);
+  };
   const [error, setError] = useState('');
   const set = <K extends keyof AthleteProfile>(key: K, value: AthleteProfile[K]) => {
     setSaved(false);
@@ -28,6 +36,8 @@ export function ProfilePage() {
       return;
     }
     setError('');
+    if (replacing && !window.confirm('Créer ce profil remplace celui enregistré sur cet appareil, avec ses stratégies et son historique. Continuer ?')) return;
+    if (replacing) sessionStore.forget();
     profileStore.save({ ...profile, firstName: profile.firstName.trim() });
     setSaved(true);
   };
@@ -35,9 +45,18 @@ export function ProfilePage() {
   return (
     <section className="page page--narrow">
       <header className="page__head">
-        <h1>Votre profil</h1>
+        <h1>{signedIn ? 'Votre profil' : 'Créer mon profil'}</h1>
         <p>Enregistré sur cet appareil. Il sert de base à chacun de vos plans.</p>
       </header>
+
+      {replacing && (
+        <div className="notice notice--live">
+          <p>
+            Un profil{sessionStore.savedFirstName() ? ` (${sessionStore.savedFirstName()})` : ''} est déjà enregistré sur cet appareil.{' '}
+            <button type="button" className="link-button" onClick={reconnect}>Me reconnecter</button>
+          </p>
+        </div>
+      )}
 
       <form className="form" onSubmit={submit} noValidate>
         <div className="form__group">
@@ -112,7 +131,7 @@ export function ProfilePage() {
 
         {error && <p className="notice notice--alert" role="alert">{error}</p>}
         <div className="actions">
-          <button className="button button--primary" type="submit">Enregistrer le profil</button>
+          <button className="button button--primary" type="submit">{signedIn ? 'Enregistrer le profil' : 'Créer mon profil'}</button>
           {saved && (
             <p className="saved" role="status">
               Profil enregistré. <Link to="/plan">Créer un plan</Link>

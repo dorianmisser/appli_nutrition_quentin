@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { RequireProfile } from './components/RequireProfile';
 import { EffortPage } from './pages/EffortPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { HomePage } from './pages/HomePage';
@@ -16,11 +17,11 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <HomePage /> },
       { path: 'profil', element: <ProfilePage /> },
-      { path: 'plan', element: <PlannerPage /> },
-      { path: 'plans/:planId', element: <PlanPage /> },
-      { path: 'produits', element: <ProductsPage /> },
-      { path: 'effort/:planId', element: <EffortPage /> },
-      { path: 'historique', element: <HistoryPage /> },
+      { path: 'plan', element: <RequireProfile><PlannerPage /></RequireProfile> },
+      { path: 'plans/:planId', element: <RequireProfile><PlanPage /></RequireProfile> },
+      { path: 'produits', element: <RequireProfile><ProductsPage /></RequireProfile> },
+      { path: 'effort/:planId', element: <RequireProfile><EffortPage /></RequireProfile> },
+      { path: 'historique', element: <RequireProfile><HistoryPage /></RequireProfile> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
