@@ -25,6 +25,8 @@ export interface AthleteProfile {
   tastes: Taste[];
   weeklyTrainingHours?: number;
   favoriteProductIds: string[];
+  /** Marques consommées pendant l'effort (slugs au format Open Food Facts). */
+  favoriteBrands?: string[];
   updatedAt: string;
 }
 
@@ -48,6 +50,8 @@ export interface Product {
   id: string;
   name: string;
   brand?: string;
+  /** Marque au format Open Food Facts (minuscules, tirets), pour filtrer par marque. */
+  brandSlug?: string;
   type: ProductType;
   servingLabel: string;
   carbsG: number;

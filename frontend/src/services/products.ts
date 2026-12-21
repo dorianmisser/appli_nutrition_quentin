@@ -1,3 +1,4 @@
+import { brandLabel } from '../data/brands';
 import { CATALOGUE } from '../data/catalogue';
 import type { Product, ProductType } from '../domain/types';
 
@@ -63,7 +64,8 @@ export function fromApi(api: ApiProduct): Product {
   return {
     id: `off-${api.code}`,
     name: api.productName?.trim() || `Produit ${api.code}`,
-    brand: api.brands?.[0]?.replace(/-/g, ' '),
+    brand: api.brands?.[0] ? brandLabel(api.brands[0]) : undefined,
+    brandSlug: api.brands?.[0],
     type,
     servingLabel: `${serving.amount} ${serving.unit}`,
     carbsG: Math.round(per100(api.nutriments?.carbohydrates100g)),
@@ -88,15 +90,26 @@ function searchCatalogue(query: string, type?: ProductType): Product[] {
   return CATALOGUE.filter((p) => (!type || p.type === type) && (!q || p.name.toLowerCase().includes(q)));
 }
 
-export async function searchProducts(query: string, type?: ProductType, signal?: AbortSignal): Promise<ProductSearch> {
-  const local = searchCatalogue(query, type);
+export async function searchProducts(
+  query: string,
+  type?: ProductType,
+  signal?: AbortSignal,
+  brands: string[] = [],
+): Promise<ProductSearch> {
+  // Le catalogue générique n'a pas de marque : il n'apparaît pas quand on filtre par marque.
+  const local = brands.length ? [] : searchCatalogue(query, type);
   try {
     const params = new URLSearchParams({ limit: '40' });
     if (query.trim()) params.set('q', query.trim());
+    if (brands.length) params.set('brand', brands.join(','));
     const response = await fetch(`${API_BASE}/api/products?${params}`, { signal });
     if (!response.ok) throw new Error(String(response.status));
     const body = (await response.json()) as { results: ApiProduct[] };
-    const remote = body.results.map(fromApi).filter((p) => !type || p.type === type);
+    const remote = body.results
+      .map(fromApi)
+      .filter((p) => !type || p.type === type)
+      // Si l'API ne connaît pas encore le paramètre brand, on filtre ici.
+      .filter((p) => !brands.length || (p.brandSlug !== undefined && brands.includes(p.brandSlug)));
     remote.forEach(rememberProduct);
     return { products: [...local, ...remote], apiAvailable: true };
   } catch (error) {

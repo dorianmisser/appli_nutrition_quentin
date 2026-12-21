@@ -589,3 +589,78 @@
 .account--tab.account__signin.active { color: var(--brick); }
 
 .account--tab .account__menu { top: auto; bottom: calc(100% + 10px); right: 6px; }
+
+/* Choix des marques et produits (profil) */
+.picker { display: grid; gap: 28px; }
+.picker__other { display: flex; gap: 8px; margin-top: 10px; max-width: 420px; }
+.picker__other .field { flex: 1; }
+.picker__other .button { min-height: 46px; }
+.picker__other .button:disabled { opacity: 0.45; cursor: default; }
+
+.picker__products { display: grid; gap: 14px; }
+.picker__head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+
+.picker__selected { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+.picker__selected li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 4px 0 14px;
+  border-radius: 999px;
+  background: var(--slate);
+  color: #fff;
+  font-weight: 500;
+}
+
+.picker__selected small { color: #b9c6cd; font-weight: 400; }
+
+.picker__selected button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #fff;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.picker__selected button:hover { background: rgba(255, 255, 255, 0.15); }
+
+.picker__search { display: grid; gap: 10px; }
+.toggle--inline { justify-self: start; }
+.toggle--inline span { padding-block: 10px; font-weight: 500; }
+.toggle--inline span::before { top: 10px; }
+
+.picker__results { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+
+.picker__result {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.picker__result:hover { border-color: var(--slate-2); }
+.picker__result.is-on { border-color: var(--slate); box-shadow: inset 4px 0 0 var(--brick); }
+.picker__result input { width: 20px; height: 20px; margin: 0; accent-color: var(--brick); }
+.picker__name { display: grid; min-width: 0; }
+.picker__name strong { font-weight: 600; }
+.picker__name small { color: var(--slate-2); font-size: 0.82rem; }
+.picker__facts { color: var(--slate-2); font-size: var(--step--1); white-space: nowrap; }
+
+@media (max-width: 560px) {
+  .picker__result { grid-template-columns: 24px minmax(0, 1fr); }
+  .picker__facts { grid-column: 2; white-space: normal; }
+}

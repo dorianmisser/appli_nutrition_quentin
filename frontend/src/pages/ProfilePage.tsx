@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { ProductPicker } from '../components/ProductPicker';
 import { Chips, Segmented } from '../components/Segmented';
 import { DEFAULT_PROFILE } from '../data/sample';
 import { caffeineLabels, gutLabels, sexLabels, sweatLabels, tasteLabels } from '../domain/labels';
@@ -7,17 +8,20 @@ import type { AthleteProfile, CaffeinePreference, GutTraining, Sex, SweatRate, T
 import { useStored } from '../hooks/useStored';
 import { profileStore, sessionStore } from '../services/storage';
 
+const NEW_PROFILE: AthleteProfile = { ...DEFAULT_PROFILE, favoriteProductIds: [], favoriteBrands: [] };
+
 const toNumber = (value: string) => (value.trim() === '' ? undefined : Number(value.replace(',', '.')));
 
 export function ProfilePage() {
-  const [profile, setProfile] = useState<AthleteProfile>(() => profileStore.get() ?? DEFAULT_PROFILE);
+  // Un nouveau profil part sans produit : c'est l'athlète qui choisit les siens.
+  const [profile, setProfile] = useState<AthleteProfile>(() => profileStore.get() ?? NEW_PROFILE);
   const [saved, setSaved] = useState(false);
   const signedIn = useStored(sessionStore.isSignedIn);
   // Déconnecté avec un profil enregistré sur cet appareil : en créer un nouveau remplace l'ancien.
   const replacing = !signedIn && sessionStore.hasSavedProfile();
   const reconnect = () => {
     sessionStore.signIn();
-    setProfile(profileStore.get() ?? DEFAULT_PROFILE);
+    setProfile(profileStore.get() ?? NEW_PROFILE);
   };
   const [error, setError] = useState('');
   const set = <K extends keyof AthleteProfile>(key: K, value: AthleteProfile[K]) => {
@@ -126,6 +130,20 @@ export function ProfilePage() {
             values={profile.tastes}
             onChange={(v) => set('tastes', v)}
             options={(Object.keys(tasteLabels) as Taste[]).map((v) => ({ value: v, label: tasteLabels[v] }))}
+          />
+        </div>
+
+        <div className="form__group">
+          <h2>Vos produits d'effort</h2>
+          <p className="form__hint">
+            Vos stratégies sont construites avec les produits que vous choisissez ici. Vous pourrez les modifier à tout moment
+            depuis la page Produits.
+          </p>
+          <ProductPicker
+            brands={profile.favoriteBrands ?? []}
+            productIds={profile.favoriteProductIds}
+            onBrandsChange={(v) => set('favoriteBrands', v)}
+            onProductsChange={(v) => set('favoriteProductIds', v)}
           />
         </div>
 
