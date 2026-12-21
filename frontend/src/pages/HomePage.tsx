@@ -6,7 +6,7 @@ import { formatDuration, sportLabels } from '../domain/labels';
 import { computeTargets } from '../domain/nutrition';
 import type { Intensity, SportFamily } from '../domain/types';
 import { useStored } from '../hooks/useStored';
-import { profileStore } from '../services/storage';
+import { sessionStore } from '../services/storage';
 
 /** Une séance type par famille de sport, pour montrer que les besoins changent avec l'activité. */
 const SPORT_CASES: Record<SportFamily, { example: string; durationMin: number; intensity: Intensity; focus: string }> = {
@@ -39,9 +39,9 @@ const SPORT_CASES: Record<SportFamily, { example: string; durationMin: number; i
 const SPORTS = Object.keys(SPORT_CASES) as SportFamily[];
 
 export function HomePage() {
-  const profile = useStored(profileStore.get);
+  const signedIn = useStored(sessionStore.isSignedIn);
   const [sport, setSport] = useState<SportFamily>('endurance');
-  const start = profile ? '/plan' : '/profil';
+  const start = signedIn ? '/plan' : '/inscription';
   const sportCase = SPORT_CASES[sport];
   const needs = computeTargets(DEFAULT_PROFILE, {
     ...DEFAULT_SESSION,

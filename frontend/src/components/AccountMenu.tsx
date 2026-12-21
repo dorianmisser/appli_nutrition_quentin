@@ -46,9 +46,9 @@ export function AccountMenu({ variant }: Props) {
 
   if (!signedIn) {
     return (
-      <Link to="/profil" className={`account account--${variant} account__signin${active ? ' active' : ''}`}>
+      <Link to="/connexion" className={`account account--${variant} account__signin${pathname === '/connexion' ? ' active' : ''}`}>
         {variant === 'tab' && <Icon name="profile" />}
-        <span>{sessionStore.hasSavedProfile() ? 'Se connecter' : variant === 'tab' ? 'Profil' : 'Créer mon profil'}</span>
+        <span>{variant === 'tab' ? 'Connexion' : 'Se connecter'}</span>
       </Link>
     );
   }
@@ -64,9 +64,9 @@ export function AccountMenu({ variant }: Props) {
     items[next]?.focus();
   };
 
-  const signOut = () => {
-    sessionStore.signOut();
+  const signOut = async () => {
     setOpen(false);
+    await sessionStore.logout().catch(() => undefined);
     navigate('/');
   };
 

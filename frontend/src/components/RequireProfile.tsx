@@ -1,34 +1,34 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useStored } from '../hooks/useStored';
 import { sessionStore } from '../services/storage';
 
-/** Réserve une page aux personnes connectées ; sinon propose de se reconnecter ou de créer un profil. */
+/** Réserve une page aux athlètes connectés. */
 export function RequireProfile({ children }: { children: ReactNode }) {
-  const signedIn = useStored(sessionStore.isSignedIn);
-  if (signedIn) return <>{children}</>;
+  const status = useStored(sessionStore.status);
+  const { pathname } = useLocation();
 
-  if (sessionStore.hasSavedProfile()) {
-    const name = sessionStore.savedFirstName();
+  if (status === 'signedIn') return <>{children}</>;
+  if (status === 'loading') return <p className="loading" role="status">Chargement…</p>;
+
+  if (status === 'offline') {
     return (
       <section className="empty">
-        <h1>Vous êtes déconnecté</h1>
-        <p>Reconnectez-vous pour retrouver votre profil, vos stratégies et votre historique.</p>
-        <div className="actions">
-          <button type="button" className="button button--primary" onClick={sessionStore.signIn}>
-            {name ? `Me reconnecter en tant que ${name}` : 'Me reconnecter'}
-          </button>
-          <Link className="button" to="/profil">Utiliser un autre profil</Link>
-        </div>
+        <h1>Le serveur ne répond pas</h1>
+        <p>Vos données sont enregistrées sur le serveur de l'application. Vérifiez que l'API est lancée, puis réessayez.</p>
+        <button type="button" className="button button--primary" onClick={() => void sessionStore.load()}>Réessayer</button>
       </section>
     );
   }
 
   return (
     <section className="empty">
-      <h1>Commencez par votre profil</h1>
-      <p>Votre poids, votre sudation et vos habitudes servent de base à chaque stratégie. Deux minutes suffisent.</p>
-      <Link className="button button--primary" to="/profil">Créer mon profil</Link>
+      <h1>Connectez-vous pour continuer</h1>
+      <p>Vos stratégies, vos produits et votre historique sont liés à votre compte.</p>
+      <div className="actions">
+        <Link className="button button--primary" to="/connexion" state={{ from: pathname }}>Se connecter</Link>
+        <Link className="button" to="/inscription">Créer mon compte</Link>
+      </div>
     </section>
   );
 }

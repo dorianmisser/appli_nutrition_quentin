@@ -5,6 +5,7 @@ import { Icon } from '../components/Icon';
 import { planCoverage } from '../domain/gauges';
 import { fmt, formatClock, formatDate, formatDuration, goalLabels, intensityLabels, sportLabels, weatherLabels } from '../domain/labels';
 import type { Intake } from '../domain/types';
+import { useStored } from '../hooks/useStored';
 import { planStore } from '../services/storage';
 import { NotFoundPage } from './NotFoundPage';
 
@@ -17,14 +18,17 @@ function groupByMinute(intakes: Intake[]) {
 export function PlanPage() {
   const { planId = '' } = useParams();
   const navigate = useNavigate();
-  const plan = planStore.get(planId);
+  const plan = useStored(() => planStore.get(planId));
   if (!plan) return <NotFoundPage />;
 
   const { inputs, targets: t, before, after, energy } = plan;
-  const remove = () => {
-    if (window.confirm('Supprimer ce plan et ses séances enregistrées ?')) {
-      planStore.remove(plan.id);
+  const remove = async () => {
+    if (!window.confirm('Supprimer ce plan et ses séances enregistrées ?')) return;
+    try {
+      await planStore.remove(plan.id);
       navigate('/historique');
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'La suppression a échoué. Réessayez.');
     }
   };
 

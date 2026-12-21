@@ -8,6 +8,7 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { PlannerPage } from './pages/PlannerPage';
 import { PlanPage } from './pages/PlanPage';
 import { ProductsPage } from './pages/ProductsPage';
+import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 
 export const router = createBrowserRouter([
@@ -16,7 +17,9 @@ export const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { index: true, element: <HomePage /> },
-      { path: 'profil', element: <ProfilePage /> },
+      { path: 'inscription', element: <ProfilePage mode="create" /> },
+      { path: 'connexion', element: <LoginPage /> },
+      { path: 'profil', element: <RequireProfile><ProfilePage mode="edit" /></RequireProfile> },
       { path: 'plan', element: <RequireProfile><PlannerPage /></RequireProfile> },
       { path: 'plans/:planId', element: <RequireProfile><PlanPage /></RequireProfile> },
       { path: 'produits', element: <RequireProfile><ProductsPage /></RequireProfile> },

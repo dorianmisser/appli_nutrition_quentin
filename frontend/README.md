@@ -28,7 +28,9 @@ L'application utilise des URL propres (`/plans/…`) : le serveur de production 
 | Route | Rôle |
 | --- | --- |
 | `/` | Accueil, exemple de ruban de ravitaillement |
-| `/profil` | Poids, sudation (ou perte mesurée), habitude digestive, caféine, goûts, données facultatives pour la dépense journalière |
+| `/inscription` | Création du compte : identifiants, profil, marques et produits d'effort |
+| `/connexion` | Connexion |
+| `/profil` | Profil de l'athlète connecté, suppression du compte. Poids, sudation (ou perte mesurée), habitude digestive, caféine, goûts, données facultatives pour la dépense journalière |
 | `/plan` | Formulaire de séance avec aperçu des besoins en direct |
 | `/plans/:id` | Plan : avant, pendant (prises minutées), après, couverture des cibles, impression |
 | `/produits` | Catalogue (API + générique), favoris utilisés par les plans |
@@ -57,8 +59,8 @@ caféine 2–3 mg/kg (plafond 6 mg/kg), récupération 0,3–0,4 g/kg de protéi
 
 ## Points d'intégration restants
 
-- **Persistance** : profil, plans et séances sont dans le `localStorage` du navigateur. Tout passe par `src/services/storage.ts` :
-  brancher des routes API (MongoDB) ne demande de modifier que ce fichier.
+- **Comptes et données** : inscription, connexion et données de l'athlète passent par l'API (`src/services/storage.ts`
+  et `src/services/api.ts`). Les séances suivies au chrono sont gardées sur l'appareil si le réseau manque, puis renvoyées.
 - **Back-office** : `backoffice/src/lib/nutrition.ts` reprend encore les anciennes formules du MVP. Pour que coach et athlète voient
   les mêmes chiffres, il faut qu'il réutilise `src/domain/` (copie ou paquet partagé).
 - **Base produits** : le modèle `Product` de l'API n'importe pas la caféine. Ajouter `caffeine_100g` à l'import Open Food Facts

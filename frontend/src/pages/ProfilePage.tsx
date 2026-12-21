@@ -1,35 +1,39 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { ProductPicker } from '../components/ProductPicker';
 import { Chips, Segmented } from '../components/Segmented';
 import { DEFAULT_PROFILE } from '../data/sample';
 import { caffeineLabels, gutLabels, sexLabels, sweatLabels, tasteLabels } from '../domain/labels';
 import type { AthleteProfile, CaffeinePreference, GutTraining, Sex, SweatRate, Taste } from '../domain/types';
 import { useStored } from '../hooks/useStored';
+import { ApiError } from '../services/api';
 import { profileStore, sessionStore } from '../services/storage';
 
 const NEW_PROFILE: AthleteProfile = { ...DEFAULT_PROFILE, favoriteProductIds: [], favoriteBrands: [] };
 
 const toNumber = (value: string) => (value.trim() === '' ? undefined : Number(value.replace(',', '.')));
 
-export function ProfilePage() {
-  // Un nouveau profil part sans produit : c'est l'athlète qui choisit les siens.
-  const [profile, setProfile] = useState<AthleteProfile>(() => profileStore.get() ?? NEW_PROFILE);
-  const [saved, setSaved] = useState(false);
+/**
+ * « create » : formulaire de création de compte (identifiants + profil), page /inscription.
+ * « edit » : modification du profil de l'athlète connecté, page /profil.
+ */
+export function ProfilePage({ mode }: { mode: 'create' | 'edit' }) {
+  const navigate = useNavigate();
   const signedIn = useStored(sessionStore.isSignedIn);
-  // Déconnecté avec un profil enregistré sur cet appareil : en créer un nouveau remplace l'ancien.
-  const replacing = !signedIn && sessionStore.hasSavedProfile();
-  const reconnect = () => {
-    sessionStore.signIn();
-    setProfile(profileStore.get() ?? NEW_PROFILE);
-  };
+  // Un nouveau profil part sans produit : c'est l'athlète qui choisit les siens.
+  const [profile, setProfile] = useState<AthleteProfile>(() => (mode === 'edit' ? profileStore.get() : null) ?? NEW_PROFILE);
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const set = <K extends keyof AthleteProfile>(key: K, value: AthleteProfile[K]) => {
     setSaved(false);
     setProfile((p) => ({ ...p, [key]: value }));
   };
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!profile.weightKg || profile.weightKg < 35 || profile.weightKg > 200) {
       setError('Indiquez un poids entre 35 et 200 kg : tous les calculs en dépendent.');
@@ -39,30 +43,83 @@ export function ProfilePage() {
       setError('La perte sudorale mesurée doit être comprise entre 0,2 et 3 litres par heure.');
       return;
     }
+    if (mode === 'create') {
+      if (!/^\S+@\S+\.\S+$/.test(identifier.trim())) {
+        setError('Indiquez une adresse e-mail valide : elle vous servira d\'identifiant.');
+        return;
+      }
+      if (password.length < 8) {
+        setError('Choisissez un mot de passe d\'au moins 8 caractères.');
+        return;
+      }
+      if (password !== confirm) {
+        setError('Les deux mots de passe ne sont pas identiques.');
+        return;
+      }
+    }
     setError('');
-    if (replacing && !window.confirm('Créer ce profil remplace celui enregistré sur cet appareil, avec ses stratégies et son historique. Continuer ?')) return;
-    if (replacing) sessionStore.forget();
-    profileStore.save({ ...profile, firstName: profile.firstName.trim() });
-    setSaved(true);
+    setSending(true);
+    try {
+      if (mode === 'create') {
+        // La redirection vers /plan suit le passage à l'état connecté (voir plus bas).
+        await sessionStore.register(identifier.trim(), password, profile);
+      } else {
+        await profileStore.save(profile);
+        setSaved(true);
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'L\'enregistrement a échoué. Réessayez.');
+    } finally {
+      setSending(false);
+    }
   };
+
+  const deleteAccount = async () => {
+    if (!window.confirm('Supprimer définitivement votre compte, votre profil, vos stratégies et votre historique ? Cette action est irréversible.')) return;
+    try {
+      await sessionStore.deleteAccount();
+      navigate('/');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'La suppression a échoué. Réessayez.');
+    }
+  };
+
+  // Connecté (inscription qui vient d'aboutir, ou compte existant) : direction la création de stratégie.
+  if (mode === 'create' && signedIn) return <Navigate to="/plan" replace />;
 
   return (
     <section className="page page--narrow">
       <header className="page__head">
-        <h1>{signedIn ? 'Votre profil' : 'Créer mon profil'}</h1>
-        <p>Enregistré sur cet appareil. Il sert de base à chacun de vos plans.</p>
+        <h1>{mode === 'create' ? 'Créer mon compte' : 'Votre profil'}</h1>
+        <p>
+          {mode === 'create'
+            ? <>Votre profil sert de base à chacune de vos stratégies. Déjà inscrit ? <Link to="/connexion">Se connecter</Link></>
+            : <>Connecté avec {sessionStore.identifier()}. Votre profil sert de base à chacune de vos stratégies.</>}
+        </p>
       </header>
 
-      {replacing && (
-        <div className="notice notice--live">
-          <p>
-            Un profil{sessionStore.savedFirstName() ? ` (${sessionStore.savedFirstName()})` : ''} est déjà enregistré sur cet appareil.{' '}
-            <button type="button" className="link-button" onClick={reconnect}>Me reconnecter</button>
-          </p>
-        </div>
-      )}
-
       <form className="form" onSubmit={submit} noValidate>
+        {mode === 'create' && (
+          <div className="form__group">
+            <h2>Vos identifiants</h2>
+            <label className="field">
+              <span className="field__label">Adresse e-mail</span>
+              <input type="email" autoComplete="email" required value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="camille@exemple.fr" />
+            </label>
+            <div className="grid grid--2">
+              <label className="field">
+                <span className="field__label">Mot de passe</span>
+                <input type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+                <small className="field__help">8 caractères minimum.</small>
+              </label>
+              <label className="field">
+                <span className="field__label">Confirmer le mot de passe</span>
+                <input type="password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+              </label>
+            </div>
+          </div>
+        )}
+
         <div className="form__group">
           <h2>Vous</h2>
           <div className="grid grid--2">
@@ -149,14 +206,24 @@ export function ProfilePage() {
 
         {error && <p className="notice notice--alert" role="alert">{error}</p>}
         <div className="actions">
-          <button className="button button--primary" type="submit">{signedIn ? 'Enregistrer le profil' : 'Créer mon profil'}</button>
+          <button className="button button--primary" type="submit" disabled={sending}>
+            {sending ? 'Enregistrement…' : mode === 'create' ? 'Créer mon compte' : 'Enregistrer le profil'}
+          </button>
           {saved && (
             <p className="saved" role="status">
-              Profil enregistré. <Link to="/plan">Créer un plan</Link>
+              Profil enregistré. <Link to="/plan">Créer une stratégie</Link>
             </p>
           )}
         </div>
       </form>
+
+      {mode === 'edit' && (
+        <section className="danger" aria-labelledby="supprimer">
+          <h2 id="supprimer">Supprimer mon compte</h2>
+          <p>Votre compte, votre profil, vos stratégies et votre historique seront effacés définitivement.</p>
+          <button type="button" className="button button--danger" onClick={deleteAccount}>Supprimer mon compte</button>
+        </section>
+      )}
     </section>
   );
 }

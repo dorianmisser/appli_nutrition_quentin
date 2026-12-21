@@ -45,6 +45,7 @@ export function ProductsPage() {
   const [results, setResults] = useState<Product[]>([]);
   const [apiAvailable, setApiAvailable] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
+  const [saveError, setSaveError] = useState('');
   const favorites = useMemo(() => resolveProducts(profile.favoriteProductIds), [profile.favoriteProductIds]);
 
   useEffect(() => {
@@ -69,7 +70,10 @@ export function ProductsPage() {
     const ids = profile.favoriteProductIds;
     const next = ids.includes(product.id) ? ids.filter((id) => id !== product.id) : [...ids, product.id];
     rememberProduct(product);
-    profileStore.save({ ...profile, favoriteProductIds: next });
+    setSaveError('');
+    profileStore.save({ ...profile, favoriteProductIds: next }).catch((err: unknown) =>
+      setSaveError(err instanceof Error ? err.message : 'L\'enregistrement a échoué. Réessayez.'),
+    );
   };
 
   return (
@@ -78,6 +82,7 @@ export function ProductsPage() {
         <h1>Produits</h1>
         <p>Les produits marqués d'une étoile sont ceux que vos plans utilisent.</p>
       </header>
+      {saveError && <p className="notice notice--alert" role="alert">{saveError}</p>}
 
       <section className="pantry" aria-labelledby="mes-produits">
         <h2 id="mes-produits">Mes produits <span className="count">{favorites.length}</span></h2>

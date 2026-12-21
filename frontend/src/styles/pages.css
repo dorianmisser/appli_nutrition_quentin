@@ -462,3 +462,21 @@
   .phase, .strip, .gauge { break-inside: avoid; border-color: #999; }
   .strip__scroller { overflow: visible; }
 }
+
+/* Connexion, inscription, compte */
+.page--auth { max-width: 460px; }
+.loading { padding: 64px 0; color: var(--slate-2); }
+
+.danger {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+
+.danger h2 { font-size: var(--step-1); }
+.danger p { color: var(--slate-2); }
+.button--danger { border-color: var(--alert); color: var(--alert); }
+.button--danger:hover { background: #fbeceb; color: var(--alert); }
+.button:disabled { opacity: 0.6; cursor: progress; }

@@ -1,23 +1,15 @@
 import 'dotenv/config';
-import express from 'express';
+import { assertAuthConfig } from './auth/session';
+import { createApp } from './app';
 import { connectDB } from './config/db';
-import productsRouter from './routes/products.routes';
 
 const PORT = process.env.PORT || 3000;
 
 async function main(): Promise<void> {
+  assertAuthConfig();
   await connectDB();
 
-  const app = express();
-  app.use(express.json());
-
-  app.use('/api/products', productsRouter);
-
-  app.get('/health', (_req, res) => {
-    res.json({ status: 'ok' });
-  });
-
-  app.listen(PORT, () => {
+  createApp().listen(PORT, () => {
     console.log(`API Planchette à l'écoute sur http://localhost:${PORT}`);
   });
 }

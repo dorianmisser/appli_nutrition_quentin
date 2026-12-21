@@ -7,6 +7,7 @@ import { computeTargets } from '../domain/nutrition';
 import { buildPlan } from '../domain/schedule';
 import type { Goal, Intensity, SessionInputs, SportFamily, Weather } from '../domain/types';
 import { useStored } from '../hooks/useStored';
+import { ApiError } from '../services/api';
 import { resolveProducts } from '../services/products';
 import { planStore, profileStore } from '../services/storage';
 
@@ -25,15 +26,24 @@ export function PlannerPage() {
   const preview = durationMin >= 10 ? computeTargets(profile, draft).targets : null;
   const set = <K extends keyof SessionInputs>(key: K, value: SessionInputs[K]) => setSession((s) => ({ ...s, [key]: value }));
 
-  const submit = (event: FormEvent) => {
+  const [sending, setSending] = useState(false);
+
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (durationMin < 10 || durationMin > 24 * 60) {
       setError('Indiquez une durée entre 10 minutes et 24 heures.');
       return;
     }
     const plan = buildPlan(profile, { ...draft, name: session.name.trim() || `${sportLabels[session.sport]}, ${formatDuration(durationMin)}` }, pantry);
-    planStore.save(plan);
-    navigate(`/plans/${plan.id}`);
+    setError('');
+    setSending(true);
+    try {
+      await planStore.save(plan);
+      navigate(`/plans/${plan.id}`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'L\'enregistrement du plan a échoué. Réessayez.');
+      setSending(false);
+    }
   };
 
   return (
@@ -112,7 +122,9 @@ export function PlannerPage() {
           </div>
 
           {error && <p className="notice notice--alert" role="alert">{error}</p>}
-          <button className="button button--primary button--wide" type="submit">Générer le plan</button>
+          <button className="button button--primary button--wide" type="submit" disabled={sending}>
+            {sending ? 'Enregistrement…' : 'Générer le plan'}
+          </button>
         </form>
 
         <aside className="preview" aria-live="polite" aria-label="Aperçu des besoins">
