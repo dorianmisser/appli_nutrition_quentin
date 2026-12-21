@@ -7,6 +7,8 @@ interface ApiProduct {
   code: string;
   productName?: string;
   brands?: string[];
+  brandName?: string;
+  productType?: string;
   categoriesTags?: string[];
   servingSize?: string;
   imageUrl?: string;
@@ -16,6 +18,14 @@ interface ApiProduct {
     proteins100g?: number;
     caffeine100g?: number;
   };
+  /** Valeurs par portion indiquées par la marque (en g), prioritaires sur le calcul depuis 100 g. */
+  servingNutriments?: { carbohydrates?: number; sodium?: number; caffeine?: number; proteins?: number };
+}
+
+export interface BrandSummary {
+  slug: string;
+  label: string;
+  count: number;
 }
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
@@ -57,27 +67,61 @@ export function parseServing(text: string | undefined): { amount: number; unit: 
   return { amount: value, unit: 'ml' };
 }
 
+const PRODUCT_TYPES: ProductType[] = ['gel', 'bar', 'chew', 'drink', 'food', 'electrolyte', 'recovery'];
+
 export function fromApi(api: ApiProduct): Product {
-  const type = productTypeFromTags(api.categoriesTags);
+  const type = PRODUCT_TYPES.includes(api.productType as ProductType)
+    ? (api.productType as ProductType)
+    : productTypeFromTags(api.categoriesTags);
   const serving = parseServing(api.servingSize) ?? DEFAULT_SERVING[type];
   const per100 = (value?: number) => ((value ?? 0) * serving.amount) / 100;
+  const perServing = (servingValue: number | undefined, value100: number | undefined) => servingValue ?? per100(value100);
+  const n = api.nutriments ?? {};
+  const s = api.servingNutriments ?? {};
   return {
     id: `off-${api.code}`,
     name: api.productName?.trim() || `Produit ${api.code}`,
-    brand: api.brands?.[0] ? brandLabel(api.brands[0]) : undefined,
+    brand: api.brandName ?? (api.brands?.[0] ? brandLabel(api.brands[0]) : undefined),
     brandSlug: api.brands?.[0],
     type,
-    servingLabel: `${serving.amount} ${serving.unit}`,
-    carbsG: Math.round(per100(api.nutriments?.carbohydrates100g)),
-    sodiumMg: Math.round(per100(api.nutriments?.sodium100g) * 1000),
-    // La caféine n'est pas encore importée depuis Open Food Facts (champ caffeine_100g) : 0 par défaut.
-    caffeineMg: Math.round(per100(api.nutriments?.caffeine100g) * 1000),
-    fluidMl: type === 'drink' && serving.unit === 'ml' ? serving.amount : 0,
-    proteinG: Math.round(per100(api.nutriments?.proteins100g)),
+    servingLabel: `${Math.round(serving.amount * 10) / 10} ${serving.unit}`,
+    carbsG: Math.round(perServing(s.carbohydrates, n.carbohydrates100g)),
+    sodiumMg: Math.round(perServing(s.sodium, n.sodium100g) * 1000),
+    caffeineMg: Math.round(perServing(s.caffeine, n.caffeine100g) * 1000),
+    // Boisson en poudre (portion en grammes) : on compte un bidon de 500 ml par portion.
+    fluidMl: type === 'drink' ? (serving.unit === 'ml' ? serving.amount : 500) : 0,
+    proteinG: Math.round(perServing(s.proteins, n.proteins100g)),
     tastes: [],
     source: 'api',
     imageUrl: api.imageUrl,
   };
+}
+
+/** Marques présentes dans la base produits, les plus fournies d'abord. null si l'API ne répond pas. */
+export async function fetchBrands(signal?: AbortSignal): Promise<BrandSummary[] | null> {
+  try {
+    const response = await fetch(`${API_BASE}/api/products/brands`, { signal });
+    if (!response.ok) return null;
+    return ((await response.json()) as { brands: BrandSummary[] }).brands;
+  } catch (error) {
+    if ((error as Error).name === 'AbortError') throw error;
+    return null;
+  }
+}
+
+/** Tous les produits d'une marque (100 au plus), triés par nom. null si l'API ne répond pas. */
+export async function fetchBrandProducts(slug: string, signal?: AbortSignal): Promise<Product[] | null> {
+  try {
+    const response = await fetch(`${API_BASE}/api/products?brand=${encodeURIComponent(slug)}&limit=100`, { signal });
+    if (!response.ok) return null;
+    const body = (await response.json()) as { results: ApiProduct[] };
+    const products = body.results.map(fromApi);
+    products.forEach(rememberProduct);
+    return products;
+  } catch (error) {
+    if ((error as Error).name === 'AbortError') throw error;
+    return null;
+  }
 }
 
 export interface ProductSearch {

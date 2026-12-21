@@ -112,6 +112,16 @@ describe('plan de ravitaillement', () => {
     expect(caffeinated.length).toBeGreaterThan(0);
     caffeinated.forEach((i) => expect(i.minute / session.durationMin).toBeGreaterThanOrEqual(2 / 3));
   });
+  it('complète une boisson très dosée avec de l\'eau', () => {
+    const concentrated = { ...CATALOGUE.find((p) => p.id === 'cat-boisson-haute')!, id: 'mix-80', carbsG: 80 };
+    const plan = buildPlan(profile, session, [concentrated, ...pantry.filter((p) => p.type !== 'drink')]);
+    const names = new Set(plan.intakes.map((i) => i.productName));
+    expect(names.has(concentrated.name)).toBe(true);
+    expect(names.has('Eau')).toBe(true);
+    const carbs = plan.intakes.reduce((s, i) => s + i.carbsG, 0);
+    expect(carbs).toBeLessThan(plan.targets.totalCarbsG * 1.15);
+  });
+
   it('se replie sur le catalogue sans favoris', () => {
     const plan = buildPlan(profile, session, []);
     expect(plan.intakes.some((i) => i.carbsG > 0)).toBe(true);

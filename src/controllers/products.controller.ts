@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { brandLabel } from '../config/brands';
 import { Product } from '../models/Product';
 
 /**
@@ -40,6 +41,21 @@ export async function searchProducts(req: Request, res: Response): Promise<void>
     if (brands.length) filter.brands = { $in: brands };
   }
 
-  const products = await Product.find(filter).limit(limit).lean();
+  const products = await Product.find(filter).sort({ productName: 1 }).limit(limit).lean();
   res.json({ count: products.length, results: products });
+}
+
+/**
+ * GET /api/products/brands
+ * Marques présentes dans la base, avec leur nombre de produits (les 80 plus fournies).
+ */
+export async function listBrands(_req: Request, res: Response): Promise<void> {
+  const rows = await Product.aggregate<{ _id: string; count: number; name?: string }>([
+    { $project: { brand: { $arrayElemAt: ['$brands', 0] }, brandName: 1 } },
+    { $match: { brand: { $type: 'string', $ne: '' } } },
+    { $group: { _id: '$brand', count: { $sum: 1 }, name: { $first: '$brandName' } } },
+    { $sort: { count: -1, _id: 1 } },
+    { $limit: 80 },
+  ]);
+  res.json({ brands: rows.map((r) => ({ slug: r._id, label: brandLabel(r._id, r.name), count: r.count })) });
 }

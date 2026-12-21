@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
+import { CATALOGUE } from '../data/catalogue';
 import { BRANDS, brandLabel, brandSlug } from '../data/brands';
-import { productTypeLabels } from '../domain/labels';
 import type { Product, ProductType } from '../domain/types';
-import { rememberProduct, resolveProducts, searchProducts } from '../services/products';
+import { fetchBrandProducts, fetchBrands, rememberProduct, resolveProducts, type BrandSummary } from '../services/products';
 
 interface Props {
   brands: string[];
@@ -11,44 +11,126 @@ interface Props {
   onProductsChange: (ids: string[]) => void;
 }
 
-const TYPES: ProductType[] = ['drink', 'gel', 'bar', 'chew', 'food', 'electrolyte', 'recovery'];
-const SHOWN = 12;
+/** Ordre d'affichage des types dans la liste d'une marque. */
+const TYPE_ORDER: ProductType[] = ['gel', 'drink', 'bar', 'chew', 'electrolyte', 'food', 'recovery'];
+const TYPE_TITLES: Record<ProductType, string> = {
+  gel: 'Gels',
+  drink: 'Boissons',
+  bar: 'Barres',
+  chew: 'Gommes',
+  electrolyte: 'Électrolytes',
+  food: 'Autres aliments',
+  recovery: 'Récupération',
+};
 
-/** Section du profil : marques et produits que l'athlète consomme pendant l'effort. */
-export function ProductPicker({ brands, productIds, onBrandsChange, onProductsChange }: Props) {
-  const [otherBrand, setOtherBrand] = useState('');
-  const [query, setQuery] = useState('');
-  const [type, setType] = useState<ProductType | ''>('');
-  const [onlyMyBrands, setOnlyMyBrands] = useState(true);
-  const [results, setResults] = useState<Product[]>([]);
-  const [apiAvailable, setApiAvailable] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [showAll, setShowAll] = useState(false);
+function describe(p: Product): string {
+  const parts = [`${p.carbsG} g de glucides`];
+  if (p.sodiumMg > 0) parts.push(`${p.sodiumMg} mg de sodium`);
+  if (p.caffeineMg > 0) parts.push(`${p.caffeineMg} mg de caféine`);
+  return `${p.servingLabel} : ${parts.join(', ')}`;
+}
 
-  const selected = useMemo(() => resolveProducts(productIds), [productIds]);
-  const brandFilter = onlyMyBrands ? brands : [];
-  const customBrands = brands.filter((b) => !BRANDS.some((known) => known.slug === b));
+function ProductCheckbox({ product, checked, onToggle }: { product: Product; checked: boolean; onToggle: () => void }) {
+  return (
+    <li>
+      <label className={checked ? 'picker__result is-on' : 'picker__result'}>
+        <input type="checkbox" checked={checked} onChange={onToggle} />
+        <span className="picker__name">
+          <strong>{product.name}</strong>
+          <small>{describe(product)}</small>
+        </span>
+      </label>
+    </li>
+  );
+}
+
+function ProductGroups({ products, selected, onToggle }: { products: Product[]; selected: string[]; onToggle: (p: Product) => void }) {
+  return (
+    <>
+      {TYPE_ORDER.map((type) => {
+        const items = products.filter((p) => p.type === type);
+        if (!items.length) return null;
+        return (
+          <div key={type} className="picker__group">
+            <h4>{TYPE_TITLES[type]}</h4>
+            <ul className="picker__results">
+              {items.map((p) => (
+                <ProductCheckbox key={p.id} product={p} checked={selected.includes(p.id)} onToggle={() => onToggle(p)} />
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+type BrandState = { status: 'loading' } | { status: 'ready'; products: Product[] } | { status: 'offline' };
+
+/** Produits d'une marque choisie, chargés depuis la base à l'ouverture. */
+function BrandPanel({ slug, label, selected, onToggle, onRemove }: {
+  slug: string;
+  label: string;
+  selected: string[];
+  onToggle: (p: Product) => void;
+  onRemove: () => void;
+}) {
+  const [state, setState] = useState<BrandState>({ status: 'loading' });
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setShowAll(false);
-    const timer = window.setTimeout(() => {
-      searchProducts(query, type || undefined, controller.signal, brandFilter)
-        .then((r) => {
-          setResults(r.products);
-          setApiAvailable(r.apiAvailable);
-          setLoading(false);
-        })
-        .catch(() => undefined);
-    }, 250);
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-    };
-    // brandFilter est recalculé à chaque rendu : on dépend de son contenu.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, type, brandFilter.join(',')]);
+    setState({ status: 'loading' });
+    fetchBrandProducts(slug, controller.signal)
+      .then((products) => setState(products ? { status: 'ready', products } : { status: 'offline' }))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [slug]);
+
+  const chosen = state.status === 'ready' ? state.products.filter((p) => selected.includes(p.id)).length : 0;
+
+  return (
+    <section className="brand-panel" aria-label={`Produits ${label}`}>
+      <header className="brand-panel__head">
+        <h3>{label}</h3>
+        <span className="muted">
+          {state.status === 'ready' && `${state.products.length} produit${state.products.length > 1 ? 's' : ''}${chosen ? `, ${chosen} choisi${chosen > 1 ? 's' : ''}` : ''}`}
+        </span>
+        <button type="button" className="link-button" onClick={onRemove}>Retirer la marque</button>
+      </header>
+      {state.status === 'loading' && <p className="muted">Chargement des produits…</p>}
+      {state.status === 'offline' && <p className="muted">La base produits ne répond pas : impossible d'afficher les produits {label} pour l'instant.</p>}
+      {state.status === 'ready' && state.products.length === 0 && (
+        <p className="muted">
+          Aucun produit {label} dans la base pour l'instant. Votre marque est tout de même enregistrée ; ses produits
+          apparaîtront ici une fois importés (commande <code>npm run import:marques</code>).
+        </p>
+      )}
+      {state.status === 'ready' && state.products.length > 0 && <ProductGroups products={state.products} selected={selected} onToggle={onToggle} />}
+    </section>
+  );
+}
+
+/** Section du profil : choisir ses marques, puis les produits de chaque marque, et au besoin des produits génériques. */
+export function ProductPicker({ brands, productIds, onBrandsChange, onProductsChange }: Props) {
+  const [available, setAvailable] = useState<BrandSummary[] | null | 'loading'>('loading');
+  const [otherBrand, setOtherBrand] = useState('');
+  const selected = useMemo(() => resolveProducts(productIds), [productIds]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchBrands(controller.signal).then(setAvailable).catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
+  // Marques de la base d'abord (avec leur nombre de produits) ; liste par défaut si la base est vide ou injoignable.
+  const fromDb = Array.isArray(available) && available.length > 0;
+  const options: { slug: string; label: string; count?: number }[] = fromDb
+    ? (available as BrandSummary[])
+    : BRANDS.map((b) => ({ slug: b.slug, label: b.label }));
+  const extra: { slug: string; label: string; count?: number }[] = brands
+    .filter((b) => !options.some((o) => o.slug === b))
+    .map((slug) => ({ slug, label: brandLabel(slug) }));
+  const labelOf = (slug: string) => options.find((o) => o.slug === slug)?.label ?? brandLabel(slug);
 
   const toggleBrand = (slug: string) =>
     onBrandsChange(brands.includes(slug) ? brands.filter((b) => b !== slug) : [...brands, slug]);
@@ -71,22 +153,44 @@ export function ProductPicker({ brands, productIds, onBrandsChange, onProductsCh
     onProductsChange(productIds.includes(product.id) ? productIds.filter((id) => id !== product.id) : [...productIds, product.id]);
   };
 
+  // Retirer une marque retire aussi ses produits choisis.
+  const removeBrand = (slug: string) => {
+    onBrandsChange(brands.filter((b) => b !== slug));
+    onProductsChange(productIds.filter((id) => resolveProducts([id])[0]?.brandSlug !== slug));
+  };
+
   const hasDrink = selected.some((p) => p.type === 'drink');
   const hasCarbs = selected.some((p) => ['gel', 'bar', 'chew', 'food'].includes(p.type));
-  const visible = showAll ? results : results.slice(0, SHOWN);
+  const genericChosen = selected.filter((p) => p.source === 'catalogue').length;
 
   return (
     <div className="picker">
       <fieldset className="segmented">
-        <legend className="field__label">Les marques que vous utilisez</legend>
-        <div className="chips">
-          {[...BRANDS.map((b) => b.slug), ...customBrands].map((slug) => (
-            <label key={slug} className="chip">
-              <input type="checkbox" checked={brands.includes(slug)} onChange={() => toggleBrand(slug)} />
-              <span>{brandLabel(slug)}</span>
-            </label>
-          ))}
-        </div>
+        <legend className="field__label">1. Choisissez vos marques</legend>
+        {available === 'loading' ? (
+          <p className="muted">Chargement des marques…</p>
+        ) : (
+          <>
+            <div className="chips">
+              {[...options, ...extra].map((b) => (
+                <label key={b.slug} className="chip">
+                  <input type="checkbox" checked={brands.includes(b.slug)} onChange={() => toggleBrand(b.slug)} />
+                  <span>
+                    {b.label}
+                    {typeof b.count === 'number' && <small className="chip__count">{b.count}</small>}
+                  </span>
+                </label>
+              ))}
+            </div>
+            {!fromDb && (
+              <p className="form__hint">
+                {available === null
+                  ? 'La base produits ne répond pas : la liste des marques est celle par défaut.'
+                  : 'La base produits est vide : importez les produits des marques avec npm run import:marques.'}
+              </p>
+            )}
+          </>
+        )}
         <div className="picker__other">
           <label className="field">
             <span className="visually-hidden">Autre marque</span>
@@ -100,11 +204,11 @@ export function ProductPicker({ brands, productIds, onBrandsChange, onProductsCh
 
       <div className="picker__products">
         <div className="picker__head">
-          <span className="field__label">Les produits que vous emportez</span>
+          <span className="field__label">2. Cochez les produits que vous emportez</span>
           <span className="muted">{selected.length} choisi{selected.length > 1 ? 's' : ''}</span>
         </div>
 
-        {selected.length > 0 ? (
+        {selected.length > 0 && (
           <ul className="picker__selected" aria-label="Produits choisis">
             {selected.map((p) => (
               <li key={p.id}>
@@ -116,77 +220,35 @@ export function ProductPicker({ brands, productIds, onBrandsChange, onProductsCh
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="muted">Aucun produit choisi : vos plans utiliseront des produits génériques.</p>
         )}
         {selected.length > 0 && (!hasDrink || !hasCarbs) && (
           <p className="form__hint">
-            Ajoutez aussi {!hasDrink ? 'une boisson' : 'un gel, une barre ou un aliment'} pour que le plan couvre glucides et hydratation.
+            Ajoutez aussi {!hasDrink ? 'une boisson' : 'un gel, une barre ou des gommes'} pour que le plan couvre glucides et hydratation.
           </p>
         )}
 
-        <div className="picker__search">
-          <label className="field field--search">
-            <span className="visually-hidden">Rechercher un produit</span>
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher : gel, boisson, barre…" />
-          </label>
-          <div className="chips" role="group" aria-label="Filtrer par type">
-            <button type="button" className={type === '' ? 'chip-button is-on' : 'chip-button'} onClick={() => setType('')}>Tous</button>
-            {TYPES.map((t) => (
-              <button key={t} type="button" className={type === t ? 'chip-button is-on' : 'chip-button'} onClick={() => setType(t)}>
-                {productTypeLabels[t]}
-              </button>
-            ))}
-          </div>
-          {brands.length > 0 && (
-            <label className="toggle toggle--inline">
-              <input type="checkbox" checked={onlyMyBrands} onChange={(e) => setOnlyMyBrands(e.target.checked)} />
-              <span>Seulement mes marques</span>
-            </label>
-          )}
-        </div>
-
-        {!apiAvailable && (
-          <p className="notice">
-            {brandFilter.length
-              ? 'La base produits ne répond pas : impossible d\'afficher les produits de vos marques pour l\'instant. Décochez « Seulement mes marques » pour choisir parmi les produits génériques.'
-              : 'La base produits ne répond pas : seuls les produits génériques sont proposés.'}
-          </p>
-        )}
-
-        {loading && results.length === 0 ? (
-          <p className="muted">Chargement des produits…</p>
-        ) : results.length === 0 ? (
-          apiAvailable && <p className="muted">Aucun produit trouvé{query ? ` pour « ${query} »` : ''}{brandFilter.length ? ' dans vos marques' : ''}.</p>
+        {brands.length === 0 ? (
+          <p className="muted">Choisissez au moins une marque pour voir ses produits, ou piochez dans les produits génériques.</p>
         ) : (
-          <ul className="picker__results">
-            {visible.map((p) => {
-              const checked = productIds.includes(p.id);
-              return (
-                <li key={p.id}>
-                  <label className={checked ? 'picker__result is-on' : 'picker__result'}>
-                    <input type="checkbox" checked={checked} onChange={() => toggleProduct(p)} />
-                    <span className="picker__name">
-                      <strong>{p.name}</strong>
-                      <small>
-                        {productTypeLabels[p.type]}
-                        {p.brand ? `, ${p.brand}` : ', générique'}, {p.servingLabel}
-                      </small>
-                    </span>
-                    <span className="picker__facts">
-                      {p.carbsG} g glucides{p.caffeineMg > 0 ? `, ${p.caffeineMg} mg caféine` : ''}
-                    </span>
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
+          brands.map((slug) => (
+            <BrandPanel
+              key={slug}
+              slug={slug}
+              label={labelOf(slug)}
+              selected={productIds}
+              onToggle={toggleProduct}
+              onRemove={() => removeBrand(slug)}
+            />
+          ))
         )}
-        {results.length > SHOWN && !showAll && (
-          <button type="button" className="link-button" onClick={() => setShowAll(true)}>
-            Voir les {results.length - SHOWN} autres produits
-          </button>
-        )}
+
+        <details className="brand-panel brand-panel--generic" open={brands.length === 0 || genericChosen > 0}>
+          <summary>
+            <h3>Produits génériques</h3>
+            <span className="muted">sans marque{genericChosen ? `, ${genericChosen} choisi${genericChosen > 1 ? 's' : ''}` : ''}</span>
+          </summary>
+          <ProductGroups products={CATALOGUE.filter((p) => p.type !== 'recovery')} selected={productIds} onToggle={toggleProduct} />
+        </details>
       </div>
     </div>
   );

@@ -13,7 +13,9 @@ Stratégie de nutrition et de ravitaillement pour les athlètes.
 ```bash
 cp .env.example .env   # renseigner MONGODB_URI et AUTH_SECRET
 npm install
-npm run import:off -- chemin/vers/export-openfoodfacts.csv   # une fois, pour remplir les produits
+npm run import:marques   # produits des marques sportives, depuis l'API Open Food Facts (2 à 5 min)
+# ou : npm run import:marques -- maurten overstims   (seulement ces marques)
+# ou, pour tout le catalogue sportif : npm run import:off -- chemin/vers/export-openfoodfacts.csv
 npm run dev            # http://localhost:3000
 npm test
 ```
@@ -26,10 +28,11 @@ Collections MongoDB :
 | `users` | Profil de l'athlète, marques et produits choisis, relié à son compte |
 | `plans` | Stratégies enregistrées |
 | `efforts` | Séances suivies au chrono |
-| `products` | Produits sportifs importés d'Open Food Facts |
+| `products` | Produits sportifs importés d'Open Food Facts (marque, type, valeurs par 100 g et par portion) |
 
 Routes : `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`,
-`PUT /api/me/profile`, `PUT|DELETE /api/me/plans/:id`, `PUT /api/me/efforts/:id`, `DELETE /api/me`, `GET /api/products`.
+`PUT /api/me/profile`, `PUT|DELETE /api/me/plans/:id`, `PUT /api/me/efforts/:id`, `DELETE /api/me`,
+`GET /api/products?brand=maurten`, `GET /api/products/brands`. La liste des marques importées par défaut est dans `src/config/brands.ts`.
 La session est un cookie httpOnly signé avec `AUTH_SECRET`.
 
 ## Front office

@@ -632,17 +632,13 @@
 
 .picker__selected button:hover { background: rgba(255, 255, 255, 0.15); }
 
-.picker__search { display: grid; gap: 10px; }
-.toggle--inline { justify-self: start; }
-.toggle--inline span { padding-block: 10px; font-weight: 500; }
-.toggle--inline span::before { top: 10px; }
 
 .picker__results { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 
 .picker__result {
   position: relative;
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
+  grid-template-columns: 24px minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   padding: 10px 14px;
@@ -658,9 +654,55 @@
 .picker__name { display: grid; min-width: 0; }
 .picker__name strong { font-weight: 600; }
 .picker__name small { color: var(--slate-2); font-size: 0.82rem; }
-.picker__facts { color: var(--slate-2); font-size: var(--step--1); white-space: nowrap; }
 
-@media (max-width: 560px) {
-  .picker__result { grid-template-columns: 24px minmax(0, 1fr); }
-  .picker__facts { grid-column: 2; white-space: normal; }
+
+.chip__count {
+  margin-left: 6px;
+  color: var(--slate-2);
+  font-size: 0.78rem;
+  font-weight: 500;
 }
+
+.chip input:checked + span .chip__count { color: #b9c6cd; }
+
+.brand-panel {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+}
+
+.brand-panel__head,
+.brand-panel--generic summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.brand-panel__head .link-button { margin-left: auto; font-size: var(--step--1); }
+.brand-panel h3 { font-size: var(--step-2); }
+.brand-panel--generic summary { cursor: pointer; list-style: none; }
+.brand-panel--generic summary::-webkit-details-marker { display: none; }
+
+.brand-panel--generic summary::before {
+  content: '';
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-right: 2px solid var(--slate);
+  border-bottom: 2px solid var(--slate);
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+
+.brand-panel--generic[open] summary::before { transform: rotate(45deg); }
+.brand-panel--generic[open] { gap: 14px; }
+.brand-panel--generic:not([open]) { gap: 0; }
+
+.picker__group { display: grid; gap: 8px; }
+.picker__group h4 { margin: 0; font-size: var(--step--1); font-weight: 600; color: var(--slate-2); }
+.brand-panel code { font-size: 0.85em; }

@@ -25,16 +25,30 @@ export function intakeMinutes(durationMin: number, interval: number): number[] {
   return minutes;
 }
 
-function chooseDrink(pantry: Product[], targets: Targets): Product {
+interface DrinkChoice {
+  drink: Product;
+  /** Part du volume à boire prise avec cette boisson ; le reste est de l'eau. */
+  share: number;
+}
+
+/**
+ * Boisson de l'effort et part du volume qu'elle couvre. Une boisson très dosée (80 g de glucides
+ * par bidon) dépasserait seule la cible de glucides : on la complète alors avec de l'eau.
+ */
+export function chooseDrink(pantry: Product[], targets: Targets): DrinkChoice {
   const water = pantry.find((p) => p.id === WATER_ID) ?? byId(WATER_ID)!;
   const drinks = pantry.filter((p) => p.type === 'drink' && p.fluidMl > 0 && p.id !== WATER_ID);
-  if (targets.carbsPerHourG === 0 && targets.sodiumPerHourMg === 0) return water;
-  // On garde la boisson qui couvre le plus de glucides sans dépasser la cible horaire.
-  const scored = drinks
-    .map((drink) => ({ drink, carbsPerHour: (drink.carbsG / drink.fluidMl) * targets.fluidPerHourMl }))
-    .filter((d) => d.carbsPerHour <= targets.carbsPerHourG * 1.1 || targets.carbsPerHourG === 0)
-    .sort((a, b) => b.carbsPerHour - a.carbsPerHour || b.drink.sodiumMg - a.drink.sodiumMg);
-  return scored[0]?.drink ?? water;
+  if (drinks.length === 0 || (targets.carbsPerHourG === 0 && targets.sodiumPerHourMg === 0)) return { drink: water, share: 1 };
+  const options = drinks.map((drink) => {
+    const carbsPerHour = (drink.carbsG / drink.fluidMl) * targets.fluidPerHourMl;
+    // Au plus 90 % des glucides par la boisson, pour laisser place aux gels et barres choisis.
+    const share = carbsPerHour > 0 && targets.carbsPerHourG > 0 ? Math.min(1, (targets.carbsPerHourG * 0.9) / carbsPerHour) : 1;
+    return { drink, share, covered: carbsPerHour * share };
+  });
+  options.sort((a, b) => b.covered - a.covered || b.share - a.share || b.drink.sodiumMg - a.drink.sodiumMg);
+  const best = options[0]!;
+  // Une part trop faible (moins d'un quart du volume) n'a pas d'intérêt pratique : de l'eau seule.
+  return best.share < 0.25 ? { drink: water, share: 1 } : { drink: best.drink, share: Math.round(best.share * 20) / 20 };
 }
 
 function tasteScore(product: Product, profile: AthleteProfile): number {
@@ -69,7 +83,8 @@ export function buildSchedule(
     warnings.push('Aucun produit solide ou gel dans vos favoris : le plan utilise des produits génériques du catalogue.');
   }
 
-  const drink = chooseDrink(pantry, targets);
+  const { drink, share } = chooseDrink(pantry, targets);
+  const water = byId(WATER_ID)!;
   let salt = pantry.find((p) => p.type === 'electrolyte');
   if (!salt && targets.sodiumPerHourMg > 0) salt = byId('cat-sel');
 
@@ -107,7 +122,10 @@ export function buildSchedule(
     sodiumDebt += (targets.sodiumPerHourMg * interval) / 60;
 
     const fluidSlot = Math.round(((targets.fluidPerHourMl * interval) / 60) / 10) * 10;
-    if (fluidSlot > 0) add(minute, drink, fluidSlot / drink.fluidMl, `${fluidSlot} ml`);
+    const drinkMl = Math.round((fluidSlot * share) / 10) * 10;
+    const waterMl = fluidSlot - drinkMl;
+    if (drinkMl > 0) add(minute, drink, drinkMl / drink.fluidMl, `${drinkMl} ml`);
+    if (waterMl > 0 && drink.id !== WATER_ID) add(minute, water, waterMl / water.fluidMl, `${waterMl} ml`);
 
     // Ordre de préférence : solide en début d'effort modéré, gels et gommes ensuite.
     const order: ProductType[] =
