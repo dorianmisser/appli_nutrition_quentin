@@ -4,6 +4,7 @@
   "description": "API du monolithe Planchette (Node/TypeScript + MongoDB) : produits Open Food Facts, comptes et données des athlètes.",
   "main": "dist/index.js",
   "scripts": {
+    "app": "node scripts/lancer.mjs",
     "dev": "nodemon --watch src --ext ts --exec ts-node src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",

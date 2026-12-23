@@ -8,6 +8,28 @@ Stratégie de nutrition et de ravitaillement pour les athlètes.
 | `backoffice/` | Back-office coach (Next.js + MongoDB). Voir `backoffice/README.md`. |
 | `src/`, `scripts/` | API produits (Express + MongoDB) alimentée par l'import Open Food Facts. |
 
+## Lancer toute l'application
+
+Double-cliquer sur `lancer.bat`, ou à la racine du projet :
+
+```bash
+npm run app
+```
+
+Le lanceur (`scripts/lancer.mjs`) vérifie l'installation (`node_modules`, `.env`, `backoffice/.env.local`), démarre MongoDB s'il est arrêté (Windows demande alors une autorisation), puis lance ensemble :
+
+| Programme | Adresse |
+| --- | --- |
+| API | http://localhost:3000 |
+| Back office | http://localhost:3001 |
+| Front office | http://localhost:5173 |
+
+Il affiche « OK » ou « ÉCHEC » pour chacun et ouvre le back office et le front office dans le navigateur. Ctrl+C dans sa fenêtre arrête tout, sauf MongoDB. Option `--sans-navigateur` : `node scripts/lancer.mjs --sans-navigateur`.
+
+Avant le premier lancement, faire `npm install` à la racine, dans `backoffice/` et dans `frontend/`, et créer les fichiers `.env` (racine) et `.env.local` (`backoffice/`) à partir des `.env.example`.
+
+> **À conserver :** le script `"app": "node scripts/lancer.mjs"` de `package.json`. Toute modification de ce fichier doit le garder, ainsi que `scripts/lancer.mjs` et `lancer.bat`. Si un programme change de port ou de dossier, mettre à jour la liste `SERVICES` en tête de `scripts/lancer.mjs`.
+
 ## API
 
 ```bash
